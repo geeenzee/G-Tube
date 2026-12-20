@@ -46,8 +46,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.createBitmap
 import app.morphe.manager.R
-import app.morphe.manager.ui.theme.MorpheBrandBlue
-import app.morphe.manager.ui.theme.MorpheBrandTeal
+import app.morphe.manager.ui.theme.GtubeBrandPurple
+import app.morphe.manager.ui.theme.GtubeBrandSky
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -253,8 +253,8 @@ private val LetterSheen = Color.White.copy(alpha = 0.45f)
 
 /** The wave over the rest of the name: the M's colors carried on from where the M leaves them. */
 private fun textWaveColor(at: Float): Color = lerp(
-    MorpheBrandTeal,
-    MorpheBrandBlue,
+    GtubeBrandSky,
+    GtubeBrandPurple,
     ((at - WORDMARK_LETTER_SHARE) / (1f - WORDMARK_LETTER_SHARE)).coerceIn(0f, 1f)
 )
 
