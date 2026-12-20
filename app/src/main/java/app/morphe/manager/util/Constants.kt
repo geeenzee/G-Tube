@@ -6,6 +6,7 @@
 package app.morphe.manager.util
 
 import app.morphe.manager.BuildConfig
+import java.net.URLEncoder
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
@@ -14,6 +15,9 @@ const val LOG_TAG = "G Tube"
 
 /** Log tag of a patching run, apart from the rest of the manager. */
 const val PATCHER_LOG_TAG = "G Tube Patcher"
+
+/** Stands in for the version of an APK that does not declare one, which is still patchable. */
+const val UNSPECIFIED_VERSION = "unspecified"
 
 // Code hosts a source or a release can live on
 
@@ -37,20 +41,18 @@ const val DEFAULT_BUNDLE_FILE = "patches-bundle.json"
 
 const val MORPHE_GITHUB_ORG = "MorpheApp"
 const val MORPHE_GITHUB_URL = "https://$GITHUB_HOST/$MORPHE_GITHUB_ORG"
-const val GTUBE_GITHUB_URL = "https://github.com/achmadgenta-png/G-Tube"
+const val GTUBE_GITHUB_URL = "https://github.com/geeenzee/G-Tube"
 const val MANAGER_REPO_URL = GTUBE_GITHUB_URL
-const val SOURCE_REPO_URL = "$MORPHE_GITHUB_URL/morphe-patches"
+const val SOURCE_REPO_URL = "https://github.com/geeenzee/G-Tube-Patches"
 
-/** Display name of the default patch source in G Tube's UI. The patches themselves still come from Morphe. */
+/** Display name of the default patch source in G Tube's UI: our own G Tube Patches fork. */
 const val SOURCE_NAME = "G Tube Patches"
 
 /** Default source display name before G Tube 1.3, migrated to [SOURCE_NAME] on load. */
 const val LEGACY_SOURCE_NAME = "Morphe Patches"
 
-/** Key the releases of [SOURCE_REPO_URL] are signed with, see PatchBundleSignature. */
-const val SOURCE_SIGNING_KEY = "g8Ys9leTu2yeixojeR35HrNkK6eOSLpA6nNIizRutqI="
 
-private const val MANAGER_RAW_URL = "https://$GITHUB_RAW_HOST/achmadgenta-png/G-Tube/refs/heads"
+private const val MANAGER_RAW_URL = "https://$GITHUB_RAW_HOST/geeenzee/G-Tube/refs/heads"
 
 /** Raw GitHub URL for the stable manager release JSON (main branch). */
 const val MANAGER_RELEASE_JSON_URL = "$MANAGER_RAW_URL/main/app-release.json"
@@ -77,6 +79,15 @@ const val MORPHE_WEBSITE_URL = "https://$MORPHE_WEBSITE_HOST"
 const val MORPHE_API_URL = "https://api.$MORPHE_WEBSITE_HOST"
 const val COMMUNITY_PATCHES_URL = "https://morphe-patches.software"
 
+/**
+ * [COMMUNITY_PATCHES_URL] opened on what it finds for [search], so an app looked for here does
+ * not have to be typed in again there. The whole list where [search] is blank.
+ */
+fun communityPatchesUrl(search: String = ""): String {
+    val query = search.trim().ifEmpty { return COMMUNITY_PATCHES_URL }
+    return "$COMMUNITY_PATCHES_URL/?search=${URLEncoder.encode(query, Charsets.UTF_8.name())}"
+}
+
 /** Sent on every request to [MORPHE_API_URL]. */
 const val MORPHE_USER_AGENT = "G-Tube/${BuildConfig.VERSION_CODE}"
 
@@ -93,6 +104,12 @@ const val BLOCKED_SOURCES_URL = "$MORPHE_API_URL/v2/blocked-sources"
 
 /** Who works on Morphe and who backs it, see [app.morphe.manager.domain.repository.PeopleRepository]. */
 const val PEOPLE_URL = "$MORPHE_API_URL/v2/people"
+
+/**
+ * Summaries of what the contributors at [PEOPLE_URL] did, translated: one file of them for each
+ * language, at /<locale>.json.
+ */
+const val PEOPLE_SUMMARIES_URL = "$MORPHE_API_URL/v2/people-summaries"
 
 // Timings
 
