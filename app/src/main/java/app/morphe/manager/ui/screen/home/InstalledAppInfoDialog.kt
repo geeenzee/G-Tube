@@ -102,8 +102,10 @@ fun resolveAppliedBundleAttribution(
         ?: bundleName?.takeUnless { it.isBlank() }
         ?: recorded?.bundleName?.takeUnless { it.isBlank() }
         ?: fallbackTitle,
-    version = recorded?.bundleVersion?.takeUnless { it.isBlank() }
-        ?: bundleVersion?.takeUnless { it.isBlank() }
+    // Current source version first: a record patched with a legacy bundle (2.5.0)
+    // must not keep showing that version once its source is the embedded default.
+    version = bundleVersion?.takeUnless { it.isBlank() }
+        ?: recorded?.bundleVersion?.takeUnless { it.isBlank() }
 )
 
 /**

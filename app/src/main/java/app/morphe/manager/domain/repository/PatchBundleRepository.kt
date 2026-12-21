@@ -211,7 +211,12 @@ class PatchBundleRepository(
     ): List<PatchBundleInfo.Scoped> =
         offeredBundleInfoFlow(packageName, version, versionCode, readFormFactor).first()
             .filter { it.enabled }
-            .let { offered -> offered.filter { it.uid == chosenBundleUid }.ifEmpty { offered } }
+            .let { offered ->
+                // A chosen source with no patches for this APK (legacy/empty) must not
+                // dead-end the run while another offered source covers it.
+                offered.filter { it.uid == chosenBundleUid && it.patchSequence(allowIncompatible = true).any() }
+                    .ifEmpty { offered }
+            }
 
     /**
      * The sources simple mode asks the user to choose between for [packageName], each with the
@@ -535,9 +540,35 @@ class PatchBundleRepository(
             if (default == null) {
                 dao.upsert(createDefaultEntity())
                 Log.i(LOG_TAG, "Recreated missing default G Tube Patches source")
-            } else if (!default.enabled) {
-                updateDb(DEFAULT_SOURCE_UID) { it.copy(enabled = true) }
-                Log.i(LOG_TAG, "Re-enabled default G Tube Patches source")
+            } else {
+                // G Tube 2.0.5: the default bundle ships embedded and no patches Release is
+                // published yet, but as a remote/API source every launch fetched
+                // patches-bundle.json (v1.0.0, download_url 404) and marked the healthy
+                // embedded bundle unavailable. Migrate it to a local source: no remote
+                // update check can flip it, and the embedded bundle is the source.
+                // When a Release is published, a later build switches it back to remote.
+                if (default.source !is SourceInfo.Local || !default.enabled ||
+                    default.displayName != SOURCE_NAME
+                ) {
+                    updateDb(DEFAULT_SOURCE_UID) {
+                        it.copy(
+                            source = SourceInfo.Local,
+                            enabled = true,
+                            displayName = SOURCE_NAME,
+                            versionHash = EMBEDDED_DEFAULT_BUNDLE_VERSION
+                        )
+                    }
+                    metadataFetchErrorsFlow.update { it - DEFAULT_SOURCE_UID }
+                    Log.i(LOG_TAG, "Migrated default G Tube Patches source to embedded local")
+                }
+            }
+            // App mutes/app-list cuts saved against the pre-fork default bundle kept every
+            // app of ours off the home screen and out of patching (cards gone, file patch
+            // "No patches available"). Clear them once; later user choices stand.
+            if (!prefs.gtubeDefaultAppsResetDone.get()) {
+                sourceMuteRepository.resetForBundle(DEFAULT_SOURCE_UID)
+                prefs.gtubeDefaultAppsResetDone.update(true)
+                Log.i(LOG_TAG, "Cleared legacy app mutes of default G Tube Patches source")
             }
             repairDefaultBundleFile()
             remapOrphanedSelections()
@@ -625,7 +656,9 @@ class PatchBundleRepository(
                     it.equals(SOURCE_NAME, ignoreCase = true) ||
                         it.contains("Morphe", ignoreCase = true)
                 } == true
-                if (orphaned && ours) {
+                // Also remap selections still naming a live-but-legacy duplicate of ours,
+                // otherwise the record keeps showing the old bundle (2.5.0) forever.
+                if ((orphaned || selection.bundleUid != DEFAULT_SOURCE_UID) && ours) {
                     changed = true
                     selection.copy(
                         bundleUid = DEFAULT_SOURCE_UID,
@@ -2482,7 +2515,7 @@ class PatchBundleRepository(
             name = "",
             displayName = null,
             versionHash = null,
-            source = Source.API,
+            source = Source.Local,
             enabled = true,
             sortOrder = 0,
             createdAt = System.currentTimeMillis(),

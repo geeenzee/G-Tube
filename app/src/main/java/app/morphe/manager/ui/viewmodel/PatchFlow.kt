@@ -790,7 +790,13 @@ class PatchFlow(
                     app.resources,
                     phone = R.string.home_no_patches_for_phone_build,
                     other = R.string.home_no_patches_for_build
-                ) ?: app.getString(R.string.home_no_patches_available)
+                ) ?: (app.getString(R.string.home_no_patches_available) +
+                    "\n" + selectedApp.packageName + " v" + selectedApp.version +
+                    if (selectedApp.packageName == "com.google.android.youtube") {
+                        "\nPakai APK YouTube arm64-v8a (480-640dpi) versi yang didukung, bukan bundle varian lain."
+                    } else {
+                        "\nPeriksa versi dan varian APK-nya."
+                    })
             )
             selectedApp.discard()
             endRun()

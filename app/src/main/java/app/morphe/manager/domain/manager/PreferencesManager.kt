@@ -204,6 +204,12 @@ class PreferencesManager(
     /** G Tube 2.0.2 one-time cleanup of legacy duplicate G Tube Patches sources. Never exported. */
     val gtubeLegacySourceCleanupDone = booleanPreference("gtube_legacy_source_cleanup_v1", false)
 
+    /** G Tube 2.0.5: default source app mutes from the pre-fork bundle cleared once. */
+    val gtubeDefaultAppsResetDone = booleanPreference("gtube_default_apps_reset_v1", false)
+
+    /** G Tube 2.0.5: aurora brand theme forced once over wallpaper dynamic color. */
+    private val gtubeAuroraThemeMigrated = booleanPreference("gtube_aurora_theme_v1", false)
+
     val installationTime = longPreference("manager_installation_time", 0L)
 
     val useCustomFilePicker = booleanPreference("use_custom_file_picker", false)
@@ -291,6 +297,16 @@ class PreferencesManager(
                     themeStyle.update(ThemeStyle.MATERIAL_YOU)
                 }
                 themeStyleMigrated.update(true)
+            }
+
+            // G Tube 2.0.5: legacy dynamic_color defaulted on, so installs carried Material You
+            // wallpaper colors and never saw the aurora brand layout. Force the brand style once;
+            // the user can pick Material You again in Settings afterwards.
+            if (!gtubeAuroraThemeMigrated.get()) {
+                themeStyle.update(ThemeStyle.MORPHE)
+                customAccentColor.update("")
+                customThemeColor.update("")
+                gtubeAuroraThemeMigrated.update(true)
             }
 
             if (!installModesMigrated.get()) {

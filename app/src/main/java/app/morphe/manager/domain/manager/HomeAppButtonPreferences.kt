@@ -151,6 +151,27 @@ class HomeAppButtonPreferences(context: Context) {
         values.mapValues { (_, releases) -> releases.split(PATCH_RELEASE_SEPARATOR).toSet() }
     }
 
+    init {
+        // G Tube 2.0.5: hidden/filter state saved while the default source was broken
+        // kept YouTube/YT Music/Reddit cards off Apps even after the source healed.
+        // Reset once so the core apps show; later user choices stand.
+        if (!prefs.getBoolean(KEY_GTUBE_CORE_APPS_RESET, false)) {
+            val core = setOf(
+                "com.google.android.youtube",
+                "com.google.android.apps.youtube.music",
+                "com.reddit.frontpage"
+            )
+            val unhidden = _hiddenPackages.value - core
+            prefs.edit {
+                putStringSet(KEY_HIDDEN, unhidden)
+                remove(KEY_FILTER_MODE)
+                putBoolean(KEY_GTUBE_CORE_APPS_RESET, true)
+            }
+            _hiddenPackages.value = unhidden
+            _filterMode.value = null
+        }
+    }
+
     private fun loadHiddenPackages(): Set<String> {
         return prefs.getStringSet(KEY_HIDDEN, null) ?: emptySet()
     }
@@ -580,6 +601,7 @@ class HomeAppButtonPreferences(context: Context) {
         private const val KEY_SOURCE_ORDERS = "source_orders"
         private const val KEY_SORT_MODE = "sort_mode"
         private const val KEY_FILTER_MODE = "filter_mode"
+        private const val KEY_GTUBE_CORE_APPS_RESET = "gtube_core_apps_reset_v1"
         private const val KEY_CATEGORIES = "categories"
         private const val KEY_CATEGORY_ASSIGNMENTS = "category_assignments"
         private const val KEY_CATEGORY_VIEW_MODE = "category_view_mode"
