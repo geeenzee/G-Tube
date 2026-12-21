@@ -601,7 +601,7 @@ class HomeAppButtonPreferences(context: Context) {
         private const val KEY_SOURCE_ORDERS = "source_orders"
         private const val KEY_SORT_MODE = "sort_mode"
         private const val KEY_FILTER_MODE = "filter_mode"
-        private const val KEY_GTUBE_CORE_APPS_RESET = "gtube_core_apps_reset_v1"
+        private const val KEY_GTUBE_CORE_APPS_RESET = "gtube_core_apps_reset_v2"
         private const val KEY_CATEGORIES = "categories"
         private const val KEY_CATEGORY_ASSIGNMENTS = "category_assignments"
         private const val KEY_CATEGORY_VIEW_MODE = "category_view_mode"

@@ -78,6 +78,7 @@ class PatchBundleRepository(
 ) {
     private val dao = db.patchBundleDao()
     private val installedAppDao = db.installedAppDao()
+    private val selectionDao = db.selectionDao()
     private val bundlesDir = fs.patchBundlesDir
 
     /** Crash attribution for every in-process bundle read, the patcher runtime's included. */
@@ -571,13 +572,18 @@ class PatchBundleRepository(
                 Log.i(LOG_TAG, "Cleared legacy app mutes of default G Tube Patches source")
             }
             repairDefaultBundleFile()
+            // 2.0.6: never serve a cached metadata read of the default bundle. A read taken
+            // while its directory still held pre-fork leftovers could cache an empty patch
+            // list under the seeded file's stamp, leaving Apps empty and every APK refused
+            // with "No patches available" although the bundle on disk is healthy.
+            forgetBundle(DEFAULT_SOURCE_UID)
             remapOrphanedSelections()
         }.onFailure { error ->
             Log.e(LOG_TAG, "Failed to repair default G Tube Patches source", error)
         }
     }
 
-    private suspend fun repairDefaultBundleFile() = withContext(Dispatchers.IO) {
+    private suspend fun repairDefaultBundleFile(force: Boolean = false) = withContext(Dispatchers.IO) {
         val dir = directoryOf(DEFAULT_SOURCE_UID)
         val target = dir.resolve("patches.jar")
         val manifest = if (target.exists()) {
@@ -602,7 +608,7 @@ class PatchBundleRepository(
         } else 0
         val healthy = ours && readablePatches > 0 &&
             !isNewerVersion(manifest?.version, EMBEDDED_DEFAULT_BUNDLE_VERSION)
-        if (healthy) {
+        if (healthy && !force) {
             // A failed remote update check must not mark a healthy embedded bundle unavailable
             metadataFetchErrorsFlow.update { it - DEFAULT_SOURCE_UID }
             return@withContext
@@ -746,6 +752,72 @@ class PatchBundleRepository(
         // Only enabled sources hold the screens back. Disabled ones are read in an action of their
         // own, so the list is ready without waiting on sources nothing is patched with
         val info = loadMetadata(sources.filterValues { it.enabled }).toMutableMap()
+        // 2.0.6: prove the embedded default actually offers its core apps before publishing
+        // this state. Morphe's remote default arrives with its apps listed; ours must too,
+        // on a fresh install and on installs carrying every legacy state at once. If the
+        // default info is missing, empty, or lists none of the core apps, reseed the bundle
+        // from the asset and read it again in this same reload instead of showing empty Apps.
+        runCatching {
+            val core = listOf(
+                "com.google.android.youtube",
+                "com.google.android.apps.youtube.music",
+                "com.reddit.frontpage"
+            )
+            var defaultInfo = info[DEFAULT_SOURCE_UID]
+            if (defaultInfo == null || defaultInfo.patches.isEmpty() ||
+                core.none { it in defaultInfo.listedApps }
+            ) {
+                Log.w(
+                    LOG_TAG,
+                    "Default bundle info unusable (present=${defaultInfo != null}, " +
+                        "patches=${defaultInfo?.patches?.size}, listed=${defaultInfo?.listedApps}), reseeding"
+                )
+                repairDefaultBundleFile(force = true)
+                var entity = dao.all().firstOrNull { it.uid == DEFAULT_SOURCE_UID }
+                if (entity == null) {
+                    // Removed/missing default row: revive it as the embedded local source
+                    dao.upsert(createDefaultEntity().copy(displayName = SOURCE_NAME))
+                    entity = dao.all().firstOrNull { it.uid == DEFAULT_SOURCE_UID }
+                } else if (!entity.enabled || entity.source !is SourceInfo.Local) {
+                    updateDb(DEFAULT_SOURCE_UID) {
+                        it.copy(source = SourceInfo.Local, enabled = true, displayName = SOURCE_NAME)
+                    }
+                    entity = dao.all().firstOrNull { it.uid == DEFAULT_SOURCE_UID }
+                }
+                if (entity != null) {
+                    val source = entity.load()
+                    sources[DEFAULT_SOURCE_UID] = source
+                    loadMetadata(mapOf(DEFAULT_SOURCE_UID to source))[DEFAULT_SOURCE_UID]
+                        ?.let { info[DEFAULT_SOURCE_UID] = it }
+                    defaultInfo = info[DEFAULT_SOURCE_UID]
+                }
+            }
+            // Seed the bundle's own default selection for the core apps when the user has
+            // none saved for the default source, so choosing an APK lands on a ready patch
+            // list like Morphe. A saved selection is never overwritten.
+            defaultInfo?.let { bundle ->
+                core.forEach { packageName ->
+                    val saved = selectionDao.exportSelectionForPackageAndBundle(
+                        packageName, DEFAULT_SOURCE_UID
+                    )
+                    if (saved.isEmpty()) {
+                        val scoped = bundle.forPackage(packageName, null)
+                        val defaults = (scoped.compatible + scoped.incompatible + scoped.universal)
+                            .filter { it.include }
+                            .mapTo(mutableSetOf()) { it.name }
+                        if (defaults.isNotEmpty()) {
+                            selectionDao.replaceSelections(
+                                packageName,
+                                mapOf(DEFAULT_SOURCE_UID to defaults)
+                            )
+                            Log.i(LOG_TAG, "Seeded default selection for $packageName (${defaults.size} patches)")
+                        }
+                    }
+                }
+            }
+        }.onFailure { error ->
+            Log.e(LOG_TAG, "Failed to verify/seed default G Tube Patches source", error)
+        }
         if (sources.values.any { !it.enabled && it.patchBundle != null }) dispatchAction(
             "Load disabled bundles"
         ) { state ->

@@ -205,7 +205,7 @@ class PreferencesManager(
     val gtubeLegacySourceCleanupDone = booleanPreference("gtube_legacy_source_cleanup_v1", false)
 
     /** G Tube 2.0.5: default source app mutes from the pre-fork bundle cleared once. */
-    val gtubeDefaultAppsResetDone = booleanPreference("gtube_default_apps_reset_v1", false)
+    val gtubeDefaultAppsResetDone = booleanPreference("gtube_default_apps_reset_v2", false)
 
     /** G Tube 2.0.5: aurora brand theme forced once over wallpaper dynamic color. */
     private val gtubeAuroraThemeMigrated = booleanPreference("gtube_aurora_theme_v1", false)

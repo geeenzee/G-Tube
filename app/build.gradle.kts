@@ -265,10 +265,10 @@ android {
 
         versionName = version.toString()
 
-        // G Tube 2.0.5: versionCode 10, updates directly over 2.0.4 (code 9). Embedded local default source, legacy mute/hidden reset, aurora theme forced.
+        // G Tube 2.0.6: versionCode 11, updates directly over 2.0.5 (code 10). Embedded default verified/reseeded in-reload, core app cards + default selection seeded, legacy resets re-run.
         // (Upstream Morphe derived the code from the current time; that is
         // deliberately not used here.)
-        versionCode = 10
+        versionCode = 11
 
         buildConfigField("String[]", "TRANSLATIONS", translationTags)
 
