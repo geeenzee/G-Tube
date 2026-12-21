@@ -514,8 +514,36 @@ class PatchBundleRepository(
     /**
      * Performs a reload. Do not call this outside of a store action.
      */
+    /**
+     * G Tube: the default source ships inside the APK. On a fresh install (or any install whose
+     * default source never downloaded a bundle, e.g. because no release is published yet) seed
+     * bundles/0/patches.jar from the embedded G Tube Patches .mpp so the Apps screen is populated
+     * on first open without a manual import. A bundle already on disk is never overwritten; the
+     * normal remote update replaces the seeded one once a newer release exists.
+     */
+    private suspend fun seedDefaultBundleIfMissing() = withContext(Dispatchers.IO) {
+        val dir = directoryOf(DEFAULT_SOURCE_UID)
+        val target = dir.resolve("patches.jar")
+        if (target.exists()) return@withContext
+        runCatching {
+            val staging = dir.resolve("patches.jar.seed")
+            runCatching { staging.setWritable(true, true) }
+            runCatching { staging.delete() }
+            app.assets.open(EMBEDDED_DEFAULT_BUNDLE_ASSET).use { input ->
+                staging.outputStream().use { output -> input.copyTo(output) }
+            }
+            staging.setReadOnly()
+            check(staging.renameTo(target)) { "could not move seeded bundle into place" }
+            Log.i(LOG_TAG, "Seeded default G Tube Patches bundle from embedded asset")
+        }.onFailure { error ->
+            Log.e(LOG_TAG, "Failed to seed default bundle from embedded asset", error)
+        }
+    }
+
     private suspend fun doReload(): BundleState.Ready {
         loadGuard.prepare()
+
+        seedDefaultBundleIfMissing()
 
         val entities = loadEntitiesEnforcingOfficialOrder()
 
@@ -2302,6 +2330,9 @@ class PatchBundleRepository(
     internal companion object {
         const val DEFAULT_SOURCE_UID = 0
         const val LOCAL_IMPORT_STEPS = 2
+
+        /** G Tube Patches .mpp embedded in the APK, seeded as the default source on first run. */
+        const val EMBEDDED_DEFAULT_BUNDLE_ASSET = "gtube-patches.mpp"
 
         // Create default entity with sortOrder 0
         fun createDefaultEntity() = PatchBundleEntity(

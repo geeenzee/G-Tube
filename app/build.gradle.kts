@@ -265,10 +265,10 @@ android {
 
         versionName = version.toString()
 
-        // G Tube 2.0.0: versionCode 5 so it updates directly over 1.3 (code 4).
+        // G Tube 2.0.1: versionCode 6, updates directly over 2.0.0 (code 5). Embedded default source.
         // (Upstream Morphe derived the code from the current time; that is
         // deliberately not used here.)
-        versionCode = 5
+        versionCode = 6
 
         buildConfigField("String[]", "TRANSLATIONS", translationTags)
 
