@@ -45,7 +45,7 @@ internal data class GlassCardStyle(
     val markSize: Dp,
     val cardColor: Color,
     val cardRadius: Dp = Defaults.CornerLargeIncreased,
-    val cardHeight: Dp = 80.dp,
+    val cardHeight: Dp = 88.dp,
     val contentPadding: Dp = 16.dp,
     val contentSpacing: Dp = 16.dp,
     /** Gap between the name and the row under it. */

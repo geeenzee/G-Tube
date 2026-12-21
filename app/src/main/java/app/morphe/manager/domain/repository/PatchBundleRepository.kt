@@ -41,6 +41,7 @@ import app.morphe.manager.ui.viewmodel.BundleSnapshot
 import app.morphe.manager.util.*
 import app.morphe.manager.util.LEGACY_SOURCE_NAME
 import app.morphe.patcher.currentPatcherVersion
+import app.morphe.patcher.patch.PatchBundleSignature
 import app.morphe.patcher.patch.FormFactor
 import io.ktor.client.plugins.ResponseException
 import kotlinx.collections.immutable.PersistentMap
@@ -553,25 +554,58 @@ class PatchBundleRepository(
         } else null
         val ours = manifest?.source?.contains("geeenzee/G-Tube-Patches", ignoreCase = true) == true ||
             manifest?.author?.equals("geeenzee", ignoreCase = true) == true
-        val healthy = ours && !isNewerVersion(manifest?.version, EMBEDDED_DEFAULT_BUNDLE_VERSION)
-        if (healthy) return@withContext
+        // 2.0.4: a correct manifest is not proof the bundle reads. On installs that carried the
+        // pre-fork bundle in this same directory, the seeded 1.0.2 showed version 1.0.2 yet
+        // "Patches: 0" - metadata load failed over leftovers of the old bundle (dex/oat cache,
+        // pinned Morphe signing.key, refused-release). Healthy now means the patches themselves
+        // read back non-empty, exactly what a manual .mpp import produces.
+        val readablePatches = if (target.exists()) {
+            runCatching {
+                loadGuard.read(DEFAULT_SOURCE_UID, target) {
+                    PatchBundle.Loader.metadata(PatchBundle(target.absolutePath)).size
+                }
+            }.getOrElse { error ->
+                Log.w(LOG_TAG, "Default bundle metadata unreadable, reseeding", error)
+                0
+            }
+        } else 0
+        val healthy = ours && readablePatches > 0 &&
+            !isNewerVersion(manifest?.version, EMBEDDED_DEFAULT_BUNDLE_VERSION)
+        if (healthy) {
+            // A failed remote update check must not mark a healthy embedded bundle unavailable
+            metadataFetchErrorsFlow.update { it - DEFAULT_SOURCE_UID }
+            return@withContext
+        }
         Log.i(
             LOG_TAG,
             "Repairing default bundle (exists=${target.exists()}, ours=$ours, " +
-                "version=${manifest?.version}) from embedded $EMBEDDED_DEFAULT_BUNDLE_VERSION"
+                "version=${manifest?.version}, readablePatches=$readablePatches) " +
+                "from embedded $EMBEDDED_DEFAULT_BUNDLE_VERSION"
         )
-        val staging = dir.resolve("patches.jar.seed")
-        runCatching { staging.setWritable(true, true) }
-        runCatching { staging.delete() }
+        // Start from a clean directory, byte-for-byte like a manual import into a fresh source:
+        // no stale dex cache, no pinned key of the old bundle, no refused-release marker.
+        dir.listFiles()?.forEach { entry ->
+            runCatching { entry.setWritable(true, true) }
+            entry.deleteRecursively()
+        }
+        forgetBundle(DEFAULT_SOURCE_UID)
+        val staging = dir.resolve("patches.jar.tmp")
         app.assets.open(EMBEDDED_DEFAULT_BUNDLE_ASSET).use { input ->
             staging.outputStream().use { output -> input.copyTo(output) }
         }
+        // Same checks and pinning as PatchBundleSource.moveIntoPlace on manual import
+        staging.requireCompleteZip("Seeding embedded patch bundle")
+        val signer = PatchBundleSignature.verify(staging)
+        PatchBundle.requireDex(staging)
         staging.setReadOnly()
-        runCatching { target.setWritable(true, true) }
-        runCatching { target.delete() }
         check(staging.renameTo(target)) { "could not move seeded bundle into place" }
+        if (signer != null) dir.resolve("signing.key").writeText(signer)
         forgetBundle(DEFAULT_SOURCE_UID)
-        Log.i(LOG_TAG, "Seeded default G Tube Patches bundle from embedded asset")
+        metadataFetchErrorsFlow.update { it - DEFAULT_SOURCE_UID }
+        val seededPatches = runCatching {
+            PatchBundle.Loader.metadata(PatchBundle(target.absolutePath)).size
+        }.getOrDefault(0)
+        Log.i(LOG_TAG, "Seeded default G Tube Patches bundle from embedded asset, patches=$seededPatches")
     }
 
     /**
@@ -618,7 +652,9 @@ class PatchBundleRepository(
      * so a manual import the user adds later is kept.
      */
     private suspend fun cleanupLegacyGtubeSourcesOnce() {
-        if (prefs.gtubeLegacySourceCleanupDone.get()) return
+        // 2.0.4: run on every reload, not once. The one-time marker was already set on installs
+        // where a duplicate still survived, leaving "2 sources installed" with one unavailable.
+        // The embedded default is the G Tube Patches source; non-default duplicates of ours go.
         runCatching {
             val legacy = dao.all().filter { entity ->
                 if (entity.uid == DEFAULT_SOURCE_UID) return@filter false

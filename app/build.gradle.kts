@@ -265,10 +265,10 @@ android {
 
         versionName = version.toString()
 
-        // G Tube 2.0.3: versionCode 8, updates directly over 2.0.2 (code 7). Default source repair.
+        // G Tube 2.0.4: versionCode 9, updates directly over 2.0.3 (code 8). Default bundle metadata repair + aurora layout.
         // (Upstream Morphe derived the code from the current time; that is
         // deliberately not used here.)
-        versionCode = 8
+        versionCode = 9
 
         buildConfigField("String[]", "TRANSLATIONS", translationTags)
 
