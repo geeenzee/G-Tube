@@ -720,7 +720,9 @@ class PatchBundleRepository(
     private suspend fun doReload(): BundleState.Ready {
         loadGuard.prepare()
 
-        cleanupLegacyGtubeSourcesOnce()
+        // G Tube 2.0.7: never delete user sources. The 2.0.2-2.0.6 cleanup ran every reload
+        // and removed manual G Tube Patches imports (and anything pointing at our repo),
+        // which made other patches/sources vanish. Upstream Morphe deletes nothing here.
         repairDefaultSource()
 
         val entities = loadEntitiesEnforcingOfficialOrder()
