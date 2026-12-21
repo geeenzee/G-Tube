@@ -265,10 +265,10 @@ android {
 
         versionName = version.toString()
 
-        // G Tube 2.0.7: versionCode 12, updates directly over 2.0.6 (code 11). Embedded Patches 1.0.3 (complete bundle; 1.0.2 was missing classes.dex/extensions/patch-classes, read as Patches 0).
+        // G Tube 2.0.8: versionCode 13, updates directly over 2.0.7 (code 12). Embedded Patches 1.0.4 (Morphe labels -> G Tube, aurora default colors).
         // (Upstream Morphe derived the code from the current time; that is
         // deliberately not used here.)
-        versionCode = 12
+        versionCode = 13
 
         buildConfigField("String[]", "TRANSLATIONS", translationTags)
 
