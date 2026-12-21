@@ -441,9 +441,9 @@ internal fun AppCardLayout(
                 } else {
                     Brush.linearGradient(
                         colors = listOf(
-                            baseColor.copy(alpha = 0.70f),
-                            midColor.copy(alpha = 0.58f),
-                            endColor.copy(alpha = 0.64f)
+                            baseColor.copy(alpha = 0.80f),
+                            midColor.copy(alpha = 0.68f),
+                            endColor.copy(alpha = 0.74f)
                         ),
                         start = Offset(startEdgeX(w, rtl), h),
                         end   = Offset(endEdgeX(w, rtl), 0f)
@@ -471,6 +471,35 @@ internal fun AppCardLayout(
 
                 onDrawWithContent {
                     drawRoundRect(brush = fill, cornerRadius = cr)
+
+                    // G Tube aurora glow: soft purple/sky orbs so cards feel alive,
+                    // kept translucent enough that title/subtitle stay readable
+                    if (!cardStyle.monochrome) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF7C5CFF).copy(alpha = 0.35f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(endEdgeX(w, rtl), 0f),
+                                radius = h * 1.6f
+                            ),
+                            radius = h * 1.6f,
+                            center = Offset(endEdgeX(w, rtl), 0f)
+                        )
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF38BDF8).copy(alpha = 0.28f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(startEdgeX(w, rtl), h),
+                                radius = h * 1.4f
+                            ),
+                            radius = h * 1.4f,
+                            center = Offset(startEdgeX(w, rtl), h)
+                        )
+                    }
 
                     drawContent()
 
