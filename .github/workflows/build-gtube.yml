@@ -54,8 +54,8 @@ jobs:
           APK=$(find app/build/outputs/apk/release -name '*-release.apk' | head -1)
           echo "Built APK: $APK"
           ls -lh "$APK"
-          cp "$APK" G-Tube-2.0.1.apk
-          ls -lh G-Tube-2.0.1.apk
+          cp "$APK" G-Tube-2.0.2.apk
+          ls -lh G-Tube-2.0.2.apk
           (cd app/src/main/assets && zip -qr "$GITHUB_WORKSPACE/gtube-icon.zip" gtube-icon)
           ls -lh gtube-icon.zip
 
@@ -63,7 +63,7 @@ jobs:
       - name: Upload APK artifact (no Release yet)
         uses: actions/upload-artifact@v4
         with:
-          name: G-Tube-2.0.1
+          name: G-Tube-2.0.2
           path: |
-            G-Tube-2.0.1.apk
+            G-Tube-2.0.2.apk
             gtube-icon.zip

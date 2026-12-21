@@ -540,10 +540,44 @@ class PatchBundleRepository(
         }
     }
 
+    /**
+     * G Tube 2.0.2: one-time cleanup of legacy duplicate G Tube Patches sources left over from
+     * manual .mpp imports (and the old 2.5.0 bundle) now that the embedded default source
+     * (uid [DEFAULT_SOURCE_UID]) ships in the APK. Only non-default sources that are ours are
+     * removed: a local/API source named [SOURCE_NAME], or any source pointing at our patches
+     * repo. Community/third-party sources are never touched. Runs once, marked in preferences,
+     * so a manual import the user adds later is kept.
+     */
+    private suspend fun cleanupLegacyGtubeSourcesOnce() {
+        if (prefs.gtubeLegacySourceCleanupDone.get()) return
+        runCatching {
+            val legacy = dao.all().filter { entity ->
+                if (entity.uid == DEFAULT_SOURCE_UID) return@filter false
+                val endpoint = entity.source.toString()
+                val oursByRepo = endpoint.contains("geeenzee/G-Tube-Patches", ignoreCase = true)
+                val oursByName = (entity.source is Source.Local || entity.source is Source.API) &&
+                    (entity.name.equals(SOURCE_NAME, ignoreCase = true) ||
+                        entity.displayName?.equals(SOURCE_NAME, ignoreCase = true) == true)
+                oursByRepo || oursByName
+            }
+            legacy.forEach { entity ->
+                dao.remove(entity.uid)
+                withContext(Dispatchers.IO) { directoryOf(entity.uid).deleteRecursively() }
+                forgetBundle(entity.uid)
+                Log.i(LOG_TAG, "Removed legacy duplicate G Tube Patches source uid=${entity.uid}")
+            }
+            prefs.gtubeLegacySourceCleanupDone.update(true)
+        }.onFailure { error ->
+            // Leave the marker unset so the cleanup retries on the next launch.
+            Log.e(LOG_TAG, "Failed to clean up legacy G Tube Patches sources", error)
+        }
+    }
+
     private suspend fun doReload(): BundleState.Ready {
         loadGuard.prepare()
 
         seedDefaultBundleIfMissing()
+        cleanupLegacyGtubeSourcesOnce()
 
         val entities = loadEntitiesEnforcingOfficialOrder()
 

@@ -201,6 +201,9 @@ class PreferencesManager(
     val snoozedAlerts = stringSetPreference("snoozed_alerts", emptySet())
     val firstLaunch = booleanPreference("first_launch", true)
 
+    /** G Tube 2.0.2 one-time cleanup of legacy duplicate G Tube Patches sources. Never exported. */
+    val gtubeLegacySourceCleanupDone = booleanPreference("gtube_legacy_source_cleanup_v1", false)
+
     val installationTime = longPreference("manager_installation_time", 0L)
 
     val useCustomFilePicker = booleanPreference("use_custom_file_picker", false)
