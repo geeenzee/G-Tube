@@ -2579,7 +2579,7 @@ class PatchBundleRepository(
         const val EMBEDDED_DEFAULT_BUNDLE_ASSET = "gtube-patches.mpp"
 
         /** Version of the embedded bundle; a default bundle of ours older than this is reseeded. */
-        const val EMBEDDED_DEFAULT_BUNDLE_VERSION = "1.0.2"
+        const val EMBEDDED_DEFAULT_BUNDLE_VERSION = "1.0.3"
 
         // Create default entity with sortOrder 0
         fun createDefaultEntity() = PatchBundleEntity(
