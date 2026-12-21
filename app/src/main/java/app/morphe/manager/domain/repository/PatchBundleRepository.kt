@@ -76,6 +76,7 @@ class PatchBundleRepository(
     fs: Filesystem,
 ) {
     private val dao = db.patchBundleDao()
+    private val installedAppDao = db.installedAppDao()
     private val bundlesDir = fs.patchBundlesDir
 
     /** Crash attribution for every in-process bundle read, the patcher runtime's included. */
@@ -515,28 +516,96 @@ class PatchBundleRepository(
      * Performs a reload. Do not call this outside of a store action.
      */
     /**
-     * G Tube: the default source ships inside the APK. On a fresh install (or any install whose
-     * default source never downloaded a bundle, e.g. because no release is published yet) seed
-     * bundles/0/patches.jar from the embedded G Tube Patches .mpp so the Apps screen is populated
-     * on first open without a manual import. A bundle already on disk is never overwritten; the
-     * normal remote update replaces the seeded one once a newer release exists.
+     * G Tube 2.0.3: the default source ships inside the APK and must always be healthy.
+     * Installs that predate the embedded bundle can carry a default source that is disabled
+     * (the user turned the old bundle off), points at a stale pre-fork bundle on disk
+     * (e.g. Morphe 2.5.0, whose version number is higher than ours), or never downloaded
+     * anything because no release is published yet. The 2.0.1 seed only filled a missing
+     * file, so those installs stayed broken: Apps empty, "No patches available".
+     * Repair on every reload: the default entity exists and is enabled, and its bundle is
+     * ours at least as new as the embedded one; anything else is replaced from the asset.
+     * A remote bundle of ours newer than the embedded one is kept, so a future published
+     * release is never downgraded by an older APK.
      */
-    private suspend fun seedDefaultBundleIfMissing() = withContext(Dispatchers.IO) {
+    private suspend fun repairDefaultSource() {
+        runCatching {
+            val entities = dao.all()
+            val default = entities.firstOrNull { it.uid == DEFAULT_SOURCE_UID }
+            if (default == null) {
+                dao.upsert(createDefaultEntity())
+                Log.i(LOG_TAG, "Recreated missing default G Tube Patches source")
+            } else if (!default.enabled) {
+                updateDb(DEFAULT_SOURCE_UID) { it.copy(enabled = true) }
+                Log.i(LOG_TAG, "Re-enabled default G Tube Patches source")
+            }
+            repairDefaultBundleFile()
+            remapOrphanedSelections()
+        }.onFailure { error ->
+            Log.e(LOG_TAG, "Failed to repair default G Tube Patches source", error)
+        }
+    }
+
+    private suspend fun repairDefaultBundleFile() = withContext(Dispatchers.IO) {
         val dir = directoryOf(DEFAULT_SOURCE_UID)
         val target = dir.resolve("patches.jar")
-        if (target.exists()) return@withContext
-        runCatching {
-            val staging = dir.resolve("patches.jar.seed")
-            runCatching { staging.setWritable(true, true) }
-            runCatching { staging.delete() }
-            app.assets.open(EMBEDDED_DEFAULT_BUNDLE_ASSET).use { input ->
-                staging.outputStream().use { output -> input.copyTo(output) }
+        val manifest = if (target.exists()) {
+            runCatching { PatchBundle(target.absolutePath).manifest }.getOrNull()
+        } else null
+        val ours = manifest?.source?.contains("geeenzee/G-Tube-Patches", ignoreCase = true) == true ||
+            manifest?.author?.equals("geeenzee", ignoreCase = true) == true
+        val healthy = ours && !isNewerVersion(manifest?.version, EMBEDDED_DEFAULT_BUNDLE_VERSION)
+        if (healthy) return@withContext
+        Log.i(
+            LOG_TAG,
+            "Repairing default bundle (exists=${target.exists()}, ours=$ours, " +
+                "version=${manifest?.version}) from embedded $EMBEDDED_DEFAULT_BUNDLE_VERSION"
+        )
+        val staging = dir.resolve("patches.jar.seed")
+        runCatching { staging.setWritable(true, true) }
+        runCatching { staging.delete() }
+        app.assets.open(EMBEDDED_DEFAULT_BUNDLE_ASSET).use { input ->
+            staging.outputStream().use { output -> input.copyTo(output) }
+        }
+        staging.setReadOnly()
+        runCatching { target.setWritable(true, true) }
+        runCatching { target.delete() }
+        check(staging.renameTo(target)) { "could not move seeded bundle into place" }
+        forgetBundle(DEFAULT_SOURCE_UID)
+        Log.i(LOG_TAG, "Seeded default G Tube Patches bundle from embedded asset")
+    }
+
+    /**
+     * Patched-app records built with a since-removed G Tube Patches source (the old 2.5.0
+     * bundle or a cleaned-up manual import) point at a uid that no longer exists, so their
+     * Patch button answers "No patches available". Point those selections at the default
+     * source; selections naming other sources are left alone.
+     */
+    private suspend fun remapOrphanedSelections() {
+        val knownUids = dao.all().map { it.uid }.toSet()
+        installedAppDao.getAll().first().forEach { app ->
+            val payload = app.selectionPayload ?: return@forEach
+            var changed = false
+            val bundles = payload.bundles.map { selection ->
+                val orphaned = selection.bundleUid !in knownUids
+                val ours = selection.bundleName?.let {
+                    it.equals(SOURCE_NAME, ignoreCase = true) ||
+                        it.contains("Morphe", ignoreCase = true)
+                } == true
+                if (orphaned && ours) {
+                    changed = true
+                    selection.copy(
+                        bundleUid = DEFAULT_SOURCE_UID,
+                        bundleName = SOURCE_NAME,
+                        bundleVersion = EMBEDDED_DEFAULT_BUNDLE_VERSION
+                    )
+                } else selection
             }
-            staging.setReadOnly()
-            check(staging.renameTo(target)) { "could not move seeded bundle into place" }
-            Log.i(LOG_TAG, "Seeded default G Tube Patches bundle from embedded asset")
-        }.onFailure { error ->
-            Log.e(LOG_TAG, "Failed to seed default bundle from embedded asset", error)
+            if (changed) {
+                installedAppDao.upsertApp(
+                    app.copy(selectionPayload = SelectionPayload(bundles))
+                )
+                Log.i(LOG_TAG, "Remapped orphaned patch selection of ${app.currentPackageName} to default source")
+            }
         }
     }
 
@@ -576,8 +645,8 @@ class PatchBundleRepository(
     private suspend fun doReload(): BundleState.Ready {
         loadGuard.prepare()
 
-        seedDefaultBundleIfMissing()
         cleanupLegacyGtubeSourcesOnce()
+        repairDefaultSource()
 
         val entities = loadEntitiesEnforcingOfficialOrder()
 
@@ -2367,6 +2436,9 @@ class PatchBundleRepository(
 
         /** G Tube Patches .mpp embedded in the APK, seeded as the default source on first run. */
         const val EMBEDDED_DEFAULT_BUNDLE_ASSET = "gtube-patches.mpp"
+
+        /** Version of the embedded bundle; a default bundle of ours older than this is reseeded. */
+        const val EMBEDDED_DEFAULT_BUNDLE_VERSION = "1.0.2"
 
         // Create default entity with sortOrder 0
         fun createDefaultEntity() = PatchBundleEntity(
