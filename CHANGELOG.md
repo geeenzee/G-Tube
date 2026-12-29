@@ -1,3 +1,9 @@
+## G Tube 2.0.13 (2026-12-29)
+
+### Bug Fixes
+
+* Konstanta versi bundle tertanam dibetulkan 1.0.4 → 1.0.11: instalasi lama kini men-seed bundle Patches 1.0.11 yang baru, hasil patch tidak lagi memakai bundle lama
+
 ## G Tube 2.0.12 (2026-12-29)
 
 ### Features

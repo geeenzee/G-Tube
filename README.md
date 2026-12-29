@@ -40,7 +40,7 @@ Patch yang dipakai G Tube dikembangkan di repo pendamping
 YouTube, YouTube Music, dan Reddit, tersinkron otomatis dari upstream dengan
 delta khas G (SponsorBlock mati bawaan, branding G Tube, vendor `app.gtube`).
 
-Sejak 2.0.12, G Tube berpasangan dengan **G MicroG** (`app.gtube.android.gms`),
+Sejak 2.0.13, G Tube berpasangan dengan **G MicroG** (`app.gtube.android.gms`),
 MicroG fork kita sendiri. Kalau MicroG belum terpasang, aplikasi hasil patch
 langsung mengarahkan download ke
 [G MicroG 8.0.1](https://github.com/geeenzee/G-Tube/releases/download/g-microg-8.0.1/G-MicroG-8.0.1.apk).
