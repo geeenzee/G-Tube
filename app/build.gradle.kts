@@ -265,10 +265,10 @@ android {
 
         versionName = version.toString()
 
-        // G Tube 2.0.10: versionCode 15, updates directly over 2.0.9 (code 14). Embedded Patches 1.0.6 (logo G filled path, patcher-safe).
+        // G Tube 2.0.11: versionCode 16, updates directly over 2.0.10 (code 15). Embedded Patches 1.0.10 (vendor app.gtube, pairs with G MicroG).
         // (Upstream Morphe derived the code from the current time; that is
         // deliberately not used here.)
-        versionCode = 15
+        versionCode = 16
 
         buildConfigField("String[]", "TRANSLATIONS", translationTags)
 

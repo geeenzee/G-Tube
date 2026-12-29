@@ -13,7 +13,7 @@ kenal, tapi lebih bersih: tanpa iklan dan tanpa dark pattern yang mengganggu.
 
 Download APK terbaru di halaman **[Releases](../../releases)** repo ini.
 
-- **2.0.10 (terbaru):** `G-Tube-2.0.10.apk`
+- **2.0.11 (terbaru):** `G-Tube-2.0.11.apk`
 - Bundle patch-nya sudah termasuk di dalam APK, jadi tidak perlu download
   file patch terpisah untuk mulai.
 
