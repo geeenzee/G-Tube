@@ -1,3 +1,19 @@
+## G Tube 2.0.12 (2026-12-29)
+
+### Features
+
+* Embedded G Tube Patches 1.0.11 (332 patches): vendor `app.gtube`, sinkron penuh dengan G MicroG (`app.gtube.android.gms`, account type `app.gtube`)
+* App hasil patch mengenali G MicroG sebagai MicroG resmi; prompt download MicroG langsung membuka release G MicroG 8.0.1
+* Token stream lokal secara bawaan, SponsorBlock mati secara bawaan
+
+## G Tube 2.0.11 (2026-12-29)
+
+* Embedded G Tube Patches 1.0.10: vendor `app.gtube`, cert G MicroG dikenali resmi
+
+## G Tube 2.0.10 (2026-12-22)
+
+* Embedded G Tube Patches 1.0.6, branding dan splash G Tube
+
 ## [2.12.0](https://github.com/MorpheApp/morphe-manager/compare/v2.11.0...v2.12.0) (2026-12-20)
 
 ### Features

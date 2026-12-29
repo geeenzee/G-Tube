@@ -36,9 +36,15 @@ lambat dimuat, lihat **Settings → About → Help → Private DNS** di aplikasi
 ## Tentang bundle patch
 
 Patch yang dipakai G Tube dikembangkan di repo pendamping
-[G-Tube-Patches](https://github.com/geeenzee/G-Tube-Patches) — 311 patch untuk
+[G-Tube-Patches](https://github.com/geeenzee/G-Tube-Patches) — 332 patch untuk
 YouTube, YouTube Music, dan Reddit, tersinkron otomatis dari upstream dengan
-delta khas G (SponsorBlock mati bawaan, branding G Tube).
+delta khas G (SponsorBlock mati bawaan, branding G Tube, vendor `app.gtube`).
+
+Sejak 2.0.12, G Tube berpasangan dengan **G MicroG** (`app.gtube.android.gms`),
+MicroG fork kita sendiri. Kalau MicroG belum terpasang, aplikasi hasil patch
+langsung mengarahkan download ke
+[G MicroG 8.0.1](https://github.com/geeenzee/G-Tube/releases/download/g-microg-8.0.1/G-MicroG-8.0.1.apk).
+Install G MicroG, login akun Google di dalamnya, lalu patch dari G Tube.
 
 ## Kredit & lisensi
 

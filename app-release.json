@@ -1,6 +1,6 @@
 {
-  "created_at": "2026-12-22T22:20:00",
-  "description": "## G Tube 2.0.10\n\nMorphe Manager 2.12.0 base, embedded G Tube Patches 1.0.6 (311 patches), G Tube branding and splash. SponsorBlock off by default.",
-  "download_url": "https://github.com/geeenzee/G-Tube/releases/download/v2.0.10/G-Tube-2.0.10.apk",
-  "version": "2.0.10"
+  "created_at": "2026-12-29T22:03:21",
+  "description": "## G Tube 2.0.12\n\n- Embedded G Tube Patches 1.0.11: vendor `app.gtube`, sinkron penuh dengan G MicroG kita (`app.gtube.android.gms`, account type `app.gtube`).\n- App hasil patch mengenali G MicroG sebagai MicroG resmi (tidak ada lagi dialog \"not recommended\"), dan kalau MicroG belum terpasang, prompt download langsung membuka G MicroG 8.0.1 dari release G Tube.\n- Token stream lokal secara bawaan; SponsorBlock mati secara bawaan.\n- Branding G Tube: nama, ikon G, dan splash aurora.\n\nPasangan: G MicroG 8.0.1 \u2014 https://github.com/geeenzee/G-Tube/releases/download/g-microg-8.0.1/G-MicroG-8.0.1.apk",
+  "download_url": "https://github.com/geeenzee/G-Tube/releases/download/v2.0.12/G-Tube-2.0.12.apk",
+  "version": "2.0.12"
 }
